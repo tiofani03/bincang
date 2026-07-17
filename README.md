@@ -16,8 +16,9 @@ This is a Kotlin Multiplatform project targeting Android, iOS, Web, Desktop (JVM
     Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./app/sharedUI/src/jvmMain/kotlin)
     folder is the appropriate location.
 
-* [/app/webApp](./app/webApp) contains a React web application. It uses the Kotlin/JS library produced
-  by the [sharedLogic](./app/sharedLogic) module.
+* [/app/webApp](./app/webApp) contains an independent React/Vite client that follows the versioned
+  server contract. Native/Compose clients consume [sharedLogic](./app/sharedLogic); React does not
+  depend on a generated Kotlin/JS package.
 
 * [/core](./core/src) is for the code that will be shared between all targets in the project.
   The most important subfolder is [commonMain](./core/src/commonMain/kotlin). If preferred, you
@@ -29,20 +30,65 @@ This is a Kotlin Multiplatform project targeting Android, iOS, Web, Desktop (JVM
 
 Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
 
+Start the local service dependencies before running the server:
+
+```shell
+cp .env.example .env
+docker compose up -d
+./gradlew :server:run
+```
+
+The API listens on `http://localhost:8081`, the REST and realtime contracts are available at
+`http://localhost:8081/openapi/v1.yaml` and `http://localhost:8081/schema/realtime-v1.json`,
+and the readiness check is `http://localhost:8081/health/ready`. Development emails are delivered to Mailpit at
+`http://localhost:8025`. The React development server remains on `http://localhost:8080`.
+
+Local defaults use `APP_ENV=development`. A production deployment must set
+`APP_ENV=production`; the server then refuses insecure/default secrets, non-HTTPS web origins,
+non-TLS email/TURN boundaries, an unprotected metrics endpoint, or an unconfigured push gateway.
+
+The production server image is built from source with pinned Java 21 JDK/JRE base-image digests:
+
+```shell
+docker build --file server/Dockerfile --tag bincang-server:1.0.0 .
+docker build --file app/webApp/Dockerfile --tag bincang-web:1.0.0 .
+```
+
+Run `npm run verify:server-image` for the complete local release smoke. It creates an isolated
+PostgreSQL role/database and Redis namespace, starts the image with production validation, a read-only
+root filesystem, UID/GID `10001`, no Linux capabilities, and protected metrics, then removes every
+temporary resource. See `docs/obsidian/Platform/Deployment.md` for the required production topology
+and secret boundaries.
+
+The web image serves hashed React assets through non-root Nginx on port `8080`. By default the
+production bundle uses the page origin for HTTP and WebSocket API requests, so the edge should route
+`/v1` and the web origin to the backend and web image respectively. For a separate same-site API,
+build with `--build-arg VITE_API_URL=https://api.example.com` and align `ALLOWED_ORIGINS`/cookie policy.
+
+Run `npm run verify:release-stack` to exercise both images behind the repository's HTTPS edge
+template. The cleanup-safe smoke uses an ephemeral self-signed certificate and validates SPA deep
+links, HSTS/CSP, the configured CORS origin, Secure/HttpOnly/SameSite refresh cookies, cookie-based
+rotation, and WSS upgrades. Production certificates and secrets are never embedded in the source image.
+
 - Android app: `./gradlew :app:androidApp:assembleDebug`
 - Desktop app:
   - Hot reload: `./gradlew :app:desktopApp:hotRun --auto`
   - Standard run: `./gradlew :app:desktopApp:run`
-- Server: `./gradlew :server:run`
+- Server: `./gradlew :server:run` (requires local PostgreSQL from Docker Compose)
 - Web app:
   1. Install [Node.js](https://nodejs.org/en/download) (which includes `npm`)
   2. Build and run the web application:
      ```shell
-     npm run build:shared
-     npm install
+     npm ci
+     npm run build
      npm run start
      ```
-- iOS app: open the [/app/iosApp](./app/iosApp) directory in Xcode and run it from there.
+- iOS app: install the pinned native WebRTC dependency and open the generated workspace, not the project file:
+  ```shell
+  pod install --project-directory=app/iosApp
+  open app/iosApp/iosApp.xcworkspace
+  ```
+  This checkout's Kotlin 2.4/Compose 1.11 toolchain requires Xcode 26.4 for the final app link; Kotlin and framework compilation can still be checked independently with Gradle.
 
 ### Running tests
 
@@ -51,8 +97,21 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 - Android tests: `./gradlew :app:sharedUI:testAndroidHostTest :app:sharedLogic:testAndroidHostTest`
 - Desktop tests: `./gradlew :app:sharedUI:jvmTest :app:sharedLogic:jvmTest`
 - Server tests: `./gradlew :server:test`
-- Web tests: `./gradlew :app:sharedLogic:jsTest`
+- Shared-logic browser tests: `./gradlew :app:sharedLogic:jsBrowserTest`
 - iOS tests: `./gradlew :app:sharedUI:iosSimulatorArm64Test :app:sharedLogic:iosSimulatorArm64Test`
+- Generated OpenAPI TypeScript consumer: `npm run verify:openapi-client`
+- Hardened production server image: `npm run verify:server-image`
+- Hardened production web image: `npm run verify:web-image`
+- Same-origin HTTPS release stack: `npm run verify:release-stack`
+- Local PostgreSQL backup/restore drill: `./scripts/verify-local-backup.sh`
+- Isolated PostgreSQL/Redis load drill: `npm run verify:load`
+
+The load drill creates a temporary database, uses Redis database 15, starts two real server fat-JAR
+replicas on ports `8093` and `8094`, and distributes concurrent chat traffic across them. It verifies
+idempotency, history, aggregate process-local metrics, and realtime delivery from a write on replica 1
+to a socket on replica 2, enforces a configurable p95 threshold, and removes all temporary state. It
+requires Java 21; the script discovers the Gradle Java 21 toolchain automatically or accepts
+`LOAD_JAVA_HOME`.
 
 ---
 

@@ -2,6 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.kotlinSerialization)
     alias(libs.plugins.androidMultiplatformLibrary)
 }
 
@@ -41,13 +42,34 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.core)
-            // put your Multiplatform dependencies here
+            implementation(libs.kotlinx.coroutinesCore)
+            implementation(libs.kotlinx.serializationJson)
+            implementation(libs.ktor.clientCore)
+            implementation(libs.ktor.clientContentNegotiation)
+            implementation(libs.ktor.clientWebSocketsCommon)
+            implementation(libs.ktor.serializationKotlinxJson)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutinesTest)
         }
         jsMain.dependencies {
             implementation(libs.wrappers.browser)
+            implementation(libs.ktor.clientJs)
         }
+        jvmMain.dependencies {
+            implementation(libs.ktor.clientCio)
+        }
+        androidMain.dependencies {
+            implementation(libs.ktor.clientOkHttp)
+            implementation(libs.webrtc.kmp)
+        }
+        iosMain.dependencies {
+            implementation(libs.ktor.clientDarwin)
+            implementation(libs.webrtc.kmp)
+        }
+
+        androidMain.get().kotlin.srcDir("src/mobileMain/kotlin")
+        iosMain.get().kotlin.srcDir("src/mobileMain/kotlin")
     }
 }

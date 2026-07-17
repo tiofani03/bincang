@@ -1,8 +1,8 @@
 ---
 title: ADR-001 Realtime, WebRTC, and TURN Architecture
 category: adr
-status: proposed
-last_updated: 2026-07-15
+status: accepted
+last_updated: 2026-07-17
 related:
   - "[[../Features/Chat and Call MVP]]"
   - "[[../Workspace/Pending Decisions]]"
@@ -16,7 +16,7 @@ tags:
 
 # ADR-001 — Realtime, WebRTC, and TURN Architecture
 
-**Status:** proposed
+**Status:** accepted
 
 ## Context
 
@@ -29,7 +29,9 @@ Bincang needs persistent chat and one-to-one audio/video calling across Compose 
 - Use WebRTC for one-to-one audio/video media and coturn as STUN/TURN infrastructure.
 - Issue short-lived TURN credentials from an authenticated backend endpoint.
 - Use Redis for distributed WebSocket fan-out, ephemeral presence/typing, and rate limiting when backend instances scale.
-- Keep the WebRTC SDK behind a shared `CallEngine` abstraction; select its KMP implementation only after a physical-device proof of concept passes Android, iOS, desktop, and web interoperability checks.
+- Keep the WebRTC SDK behind a shared `CallEngine` abstraction.
+- Use `webrtc-kmp` 0.125.11 for Android/iOS, with the matching `WebRTC-SDK` 125.6422.07 CocoaPod linked by the iOS workspace; use native browser WebRTC in React.
+- Keep desktop media explicitly unsupported until a desktop engine and supported OS list pass their own proof of concept. Do not leak the mobile wrapper into the shared UI or claim signalling-only desktop calls as media support.
 
 ## Alternatives Considered
 
@@ -49,12 +51,13 @@ Advantages:
 - Provides interoperable browser/native media transport with direct-media efficiency and TURN fallback.
 - Enables independently scalable API/WebSocket and TURN infrastructure.
 - Keeps a WebRTC dependency replaceable at the application boundary.
+- Shares negotiation and media lifecycle code across Android/iOS while retaining target-specific permissions, audio routing, and renderers.
 
 Disadvantages:
 
 - Requires operating PostgreSQL, Redis, and coturn.
 - Needs robust reconnect, idempotency, authorization, and real-device network testing.
-- Desktop and iOS WebRTC wrapper capability may constrain exact implementation choices.
+- Desktop requires a different engine or a narrowed support promise, and iOS requires CocoaPods plus a compatible Xcode toolchain.
 
 ## Consequences
 
@@ -62,6 +65,7 @@ Disadvantages:
 - Clients must resynchronise durable data after socket reconnect.
 - coturn must have public connectivity, opened relay port ranges, TLS configuration, bandwidth monitoring, and abuse controls.
 - Message content and temporary media credentials must be omitted from logs and telemetry.
+- Client WebSocket commands use only `{type, payload}`; the server event envelope with `eventId` and `timestamp` is never reused for outbound commands.
 - Full E2EE messaging remains a separate decision and is not implied by WebRTC transport encryption.
 
 ## Future Considerations

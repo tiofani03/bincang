@@ -39,6 +39,10 @@ kotlin {
     sourceSets {
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
+            implementation(libs.webrtc.kmp)
+        }
+        iosMain.dependencies {
+            implementation(libs.webrtc.kmp)
         }
         commonMain.dependencies {
             api(projects.app.sharedLogic)
@@ -50,6 +54,7 @@ kotlin {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)
             implementation(libs.androidx.lifecycle.runtimeCompose)
+            implementation(libs.kotlinx.serializationJson)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

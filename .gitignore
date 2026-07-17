@@ -16,4 +16,8 @@ captures
 !*.xcodeproj/project.xcworkspace/
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
+app/iosApp/Pods/
 node_modules/
+**/dist/
+kotlin-js-store/
+.env

@@ -2,11 +2,14 @@ package com.tiooooo.bincang
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import com.tiooooo.bincang.api.defaultApiBaseUrl
+import com.tiooooo.bincang.session.clientPlatformCode
 
 class SharedLogicWebTest {
 
     @Test
-    fun example() {
-        assertEquals(3, 1 + 2)
+    fun usesBrowserClientDefaults() {
+        assertEquals("WEB", clientPlatformCode())
+        assertEquals("http://localhost:8081", defaultApiBaseUrl())
     }
 }

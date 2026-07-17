@@ -1,0 +1,346 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bincang.local/schema/realtime-v1.json",
+  "title": "Bincang realtime WebSocket frame v1",
+  "description": "Client commands contain type and payload. Server events add eventId and timestamp.",
+  "oneOf": [
+    { "$ref": "#/$defs/ClientEvent" },
+    { "$ref": "#/$defs/ServerEvent" }
+  ],
+  "$defs": {
+    "Uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "SessionDescription": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "sdp"],
+      "properties": {
+        "type": { "type": "string", "enum": ["offer", "answer"] },
+        "sdp": { "type": "string", "minLength": 1, "maxLength": 60000 }
+      }
+    },
+    "IceCandidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidate"],
+      "properties": {
+        "candidate": { "type": "string", "maxLength": 16384 },
+        "sdpMid": { "type": ["string", "null"], "maxLength": 256 },
+        "sdpMLineIndex": { "type": ["integer", "null"], "minimum": 0 },
+        "usernameFragment": { "type": ["string", "null"], "maxLength": 256 }
+      }
+    },
+    "Message": {
+      "type": "object",
+      "required": ["id", "conversationId", "senderId", "clientMessageId", "body", "kind", "sentAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "conversationId": { "$ref": "#/$defs/Uuid" },
+        "senderId": { "$ref": "#/$defs/Uuid" },
+        "clientMessageId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "kind": { "const": "TEXT" },
+        "sentAt": { "type": "string", "format": "date-time" },
+        "deliveryState": { "type": "string", "enum": ["SENT", "DELIVERED", "READ"], "default": "SENT" }
+      }
+    },
+    "Call": {
+      "type": "object",
+      "required": ["id", "conversationId", "callerId", "calleeId", "mode", "state", "createdAt"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Uuid" },
+        "conversationId": { "$ref": "#/$defs/Uuid" },
+        "callerId": { "$ref": "#/$defs/Uuid" },
+        "calleeId": { "$ref": "#/$defs/Uuid" },
+        "mode": { "type": "string", "enum": ["AUDIO", "VIDEO"] },
+        "state": { "type": "string", "enum": ["RINGING", "CONNECTING", "ACTIVE", "ENDED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "answeredAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" },
+        "endReason": { "type": "string", "enum": ["HANGUP", "CANCELLED", "FAILED", "TIMEOUT", "NETWORK_LOST", "REJECTED"] }
+      }
+    },
+    "ClientTypingEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "payload"],
+      "properties": {
+        "type": { "const": "chat.typing" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["conversationId", "typing"],
+          "properties": {
+            "conversationId": { "$ref": "#/$defs/Uuid" },
+            "typing": { "type": "boolean" }
+          }
+        }
+      }
+    },
+    "ClientDescriptionEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "payload"],
+      "properties": {
+        "type": { "type": "string", "enum": ["call.offer", "call.answer"] },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["callId", "description"],
+          "properties": {
+            "callId": { "$ref": "#/$defs/Uuid" },
+            "description": { "$ref": "#/$defs/SessionDescription" }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "call.offer" } } },
+          "then": {
+            "properties": {
+              "payload": {
+                "properties": { "description": { "properties": { "type": { "const": "offer" } } } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "call.answer" } } },
+          "then": {
+            "properties": {
+              "payload": {
+                "properties": { "description": { "properties": { "type": { "const": "answer" } } } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ClientIceCandidateEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "payload"],
+      "properties": {
+        "type": { "const": "call.ice_candidate" },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["callId", "candidate"],
+          "properties": {
+            "callId": { "$ref": "#/$defs/Uuid" },
+            "candidate": { "$ref": "#/$defs/IceCandidate" }
+          }
+        }
+      }
+    },
+    "ClientEvent": {
+      "oneOf": [
+        { "$ref": "#/$defs/ClientTypingEvent" },
+        { "$ref": "#/$defs/ClientDescriptionEvent" },
+        { "$ref": "#/$defs/ClientIceCandidateEvent" }
+      ]
+    },
+    "ServerEventBase": {
+      "type": "object",
+      "required": ["eventId", "type", "timestamp", "payload"],
+      "properties": {
+        "eventId": { "$ref": "#/$defs/Uuid" },
+        "type": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "payload": { "type": "object" }
+      }
+    },
+    "ServerPresenceEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/ServerEventBase" },
+        {
+          "properties": {
+            "type": { "const": "presence.changed" },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["userId", "online"],
+              "properties": {
+                "userId": { "$ref": "#/$defs/Uuid" },
+                "online": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ServerMessageCreatedEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/ServerEventBase" },
+        {
+          "properties": {
+            "type": { "const": "message.created" },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["message"],
+              "properties": {
+                "message": { "$ref": "#/$defs/Message" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ServerMessageReadEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/ServerEventBase" },
+        {
+          "properties": {
+            "type": { "const": "message.read" },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["conversationId", "userId", "messageId"],
+              "properties": {
+                "conversationId": { "$ref": "#/$defs/Uuid" },
+                "userId": { "$ref": "#/$defs/Uuid" },
+                "messageId": { "$ref": "#/$defs/Uuid" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ServerTypingEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/ServerEventBase" },
+        {
+          "properties": {
+            "type": { "const": "chat.typing" },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["conversationId", "userId", "typing"],
+              "properties": {
+                "conversationId": { "$ref": "#/$defs/Uuid" },
+                "userId": { "$ref": "#/$defs/Uuid" },
+                "typing": { "type": "boolean" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ServerCallLifecycleEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/ServerEventBase" },
+        {
+          "properties": {
+            "type": { "type": "string", "enum": ["call.ringing", "call.accepted", "call.ended"] },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["call"],
+              "properties": {
+                "call": { "$ref": "#/$defs/Call" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ServerDescriptionEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/ServerEventBase" },
+        {
+          "properties": {
+            "type": { "type": "string", "enum": ["call.offer", "call.answer"] },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["callId", "description", "fromUserId"],
+              "properties": {
+                "callId": { "$ref": "#/$defs/Uuid" },
+                "description": { "$ref": "#/$defs/SessionDescription" },
+                "fromUserId": { "$ref": "#/$defs/Uuid" }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "call.offer" } } },
+          "then": {
+            "properties": {
+              "payload": {
+                "properties": { "description": { "properties": { "type": { "const": "offer" } } } }
+              }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "type": { "const": "call.answer" } } },
+          "then": {
+            "properties": {
+              "payload": {
+                "properties": { "description": { "properties": { "type": { "const": "answer" } } } }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ServerIceCandidateEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/ServerEventBase" },
+        {
+          "properties": {
+            "type": { "const": "call.ice_candidate" },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["callId", "candidate", "fromUserId"],
+              "properties": {
+                "callId": { "$ref": "#/$defs/Uuid" },
+                "candidate": { "$ref": "#/$defs/IceCandidate" },
+                "fromUserId": { "$ref": "#/$defs/Uuid" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ServerSystemErrorEvent": {
+      "allOf": [
+        { "$ref": "#/$defs/ServerEventBase" },
+        {
+          "properties": {
+            "type": { "const": "system.error" },
+            "payload": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["code", "message"],
+              "properties": {
+                "code": { "type": "string", "minLength": 1 },
+                "message": { "type": "string", "minLength": 1 },
+                "details": {
+                  "type": "object",
+                  "additionalProperties": { "type": "string" }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ServerEvent": {
+      "oneOf": [
+        { "$ref": "#/$defs/ServerPresenceEvent" },
+        { "$ref": "#/$defs/ServerMessageCreatedEvent" },
+        { "$ref": "#/$defs/ServerMessageReadEvent" },
+        { "$ref": "#/$defs/ServerTypingEvent" },
+        { "$ref": "#/$defs/ServerCallLifecycleEvent" },
+        { "$ref": "#/$defs/ServerDescriptionEvent" },
+        { "$ref": "#/$defs/ServerIceCandidateEvent" },
+        { "$ref": "#/$defs/ServerSystemErrorEvent" }
+      ]
+    }
+  }
+}
