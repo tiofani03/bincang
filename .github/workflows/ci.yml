@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  server-and-shared:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: "21"
+          cache: gradle
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test server and shared JVM code
+        run: ./gradlew :server:test :app:sharedLogic:jvmTest :app:sharedUI:jvmTest
+      - name: Test shared JavaScript code
+        run: ./gradlew :app:sharedLogic:jsTest
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: "21"
+          cache: gradle
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install web dependencies
+        run: npm ci
+      - name: Build web client
+        run: npm run build -w webApp
+      - name: Generate and compile OpenAPI client types
+        run: npm run verify:openapi-client
+      - name: Audit production dependency graph
+        run: npm audit --audit-level=high
+
+  production-images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start image-smoke dependencies
+        run: docker compose up -d postgres redis
+      - name: Build and smoke-test production server image
+        run: ./scripts/verify-server-image.sh
+      - name: Build and smoke-test production web image
+        run: ./scripts/verify-web-image.sh
+      - name: Smoke-test the same-origin HTTPS release stack
+        run: ./scripts/verify-release-stack.sh
+      - name: Stop image-smoke dependencies
+        if: always()
+        run: docker compose down --volumes

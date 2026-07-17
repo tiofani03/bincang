@@ -4,5 +4,9 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Bincang menggunakan mikrofon untuk panggilan audio dan video.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Bincang menggunakan kamera saat kamu memilih panggilan video.</string>
 </dict>
 </plist>

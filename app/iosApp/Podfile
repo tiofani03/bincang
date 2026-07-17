@@ -1,0 +1,7 @@
+platform :ios, '18.2'
+
+project 'iosApp.xcodeproj'
+
+target 'iosApp' do
+  pod 'WebRTC-SDK', '125.6422.07'
+end

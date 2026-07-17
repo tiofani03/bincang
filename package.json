@@ -3,12 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "app/webApp",
-    "app/sharedLogic/build/dist/js/developmentLibrary"
+    "app/webApp"
   ],
   "scripts": {
-    "build:shared": "./gradlew :app:sharedLogic:jsBrowserDevelopmentLibraryDistribution",
-    "build": "npm run build:shared && npm run build -w webApp",
-    "start": "npm run build:shared && npm run start -w webApp"
+    "build": "npm run build -w webApp",
+    "start": "npm run start -w webApp",
+    "verify:load": "bash scripts/verify-local-load.sh",
+    "verify:openapi-client": "openapi-typescript server/src/main/resources/openapi/v1.yaml --output build/contracts/openapi.ts --alphabetize && tsc --noEmit --strict --skipLibCheck --noUncheckedIndexedAccess --module ESNext --moduleResolution bundler --target ES2020 scripts/openapi-client-smoke.ts build/contracts/openapi.ts",
+    "verify:release-stack": "bash scripts/verify-release-stack.sh",
+    "verify:server-image": "bash scripts/verify-server-image.sh",
+    "verify:web-image": "bash scripts/verify-web-image.sh"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0"
   }
 }

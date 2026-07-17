@@ -1,11 +1,12 @@
 ---
 title: Last Task
 category: workspace
-status: complete
-last_updated: 2026-07-15
+status: paused
+last_updated: 2026-07-17
 related:
   - "[[Task History]]"
   - "[[Session Handoff]]"
+  - "[[Next Tasks]]"
 tags:
   - workspace
 ---
@@ -14,27 +15,20 @@ tags:
 
 ## Summary
 
-Documented Bincang's proposed cross-platform Chat and Call MVP, including implementation phases, durable/realtime contracts, operational requirements, test strategy, and a proposed realtime/WebRTC/TURN ADR.
+Paused the full MVP implementation at the user's request and consolidated the authoritative completed, partial, blocked, and unverified state into [[Session Handoff]]. Immediately before the pause, native notification opt-in/local scheduling and real iOS media permissions were added.
 
-## Files Changed
+## Completed in the Final Increment
 
-- `docs/obsidian/Features/Chat and Call MVP.md`
-- `docs/obsidian/ADR/ADR-001 Realtime, WebRTC, and TURN Architecture.md`
-- `docs/obsidian/Architecture/Project Overview.md`
-- `docs/obsidian/Workspace/`
+- Added Compose notification opt-in UI with solid surfaces consistent across mobile clients.
+- Added Android notification permission, message/call channels, lifecycle-aware local notification posting, and privacy-minimized copy.
+- Added real iOS microphone/camera authorization, local-notification permission, and inactive-app notification scheduling.
+- Verified Android opt-in rendering, system permission flow, granted state, and channel creation.
+- Revalidated Android assembly, Desktop compilation, shared JVM tests, and iOS simulator Kotlin compilation.
 
-## Why
+## Unverified / Follow-up
 
-The requested product plan needs to be a durable Obsidian handoff rather than only a chat response, so future implementation work can follow a shared scope and make unresolved choices explicit.
+The final Android background-message smoke did not deliver a notification because the client displayed `Tidak dapat terhubung ke server` after the permission/restart flow. Host Ktor readiness and direct API calls remained healthy. The notification integration is therefore partial, not complete. Provider push, process-dead delivery, iOS runtime, physical devices/networks, desktop media, and hosted release remain outstanding.
 
-## Important Decisions
+## Handoff
 
-ADR-001 proposes Ktor REST for durable operations, WebSocket for realtime/signalling, WebRTC for media, coturn for NAT relay, PostgreSQL for durable data, and Redis for distributed ephemeral state. It remains proposed pending product approval and a cross-platform WebRTC proof of concept.
-
-## Risks
-
-The highest technical risk is native WebRTC compatibility across iOS and the selected desktop targets, plus real-network TURN behavior. The proposed MVP intentionally excludes group calls and full chat E2EE.
-
-## Recommended Next Step
-
-Resolve the listed product decisions, then create the Phase 0 API/event contracts and run a real-device WebRTC proof of concept.
+Resume from [[Session Handoff]] and [[Next Tasks]]. The first diagnostic should isolate the Android session/realtime reconnect failure, then repeat message and incoming-call background notification smokes.
